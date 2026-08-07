@@ -2,7 +2,7 @@
 # ******************  CANADIAN ASTRONOMY DATA CENTRE  *******************
 # *************  CENTRE CANADIEN DE DONNÉES ASTRONOMIQUES  **************
 #
-#  (c) 2025.                            (c) 2025.
+#  (c) 2026.                            (c) 2026.
 #  Government of Canada                 Gouvernement du Canada
 #  National Research Council            Conseil national de recherches
 #  Ottawa, Canada, K1A 0R6              Ottawa, Canada, K1A 0R6
@@ -66,66 +66,38 @@
 # ***********************************************************************
 #
 
-"""
-Implements the default entry point functions for the workflow 
-application.
+from mock import patch
 
-'run' executes based on either provided lists of work, or files on disk.
-'run_incremental' executes incrementally, usually based on time-boxed intervals.
-"""
-
-import logging
-import sys
-import traceback
-
-from caom2pipe.run_composable import run_by_state_runner_meta, run_by_todo_runner_meta
-from blank2caom2 import file2caom2_augmentation
-from blank2caom2.main_app import BlankName
+from caom2pipe import manage_composable as mc
+from wallaby_mw2caom2 import composable
 
 
-META_VISITORS = [file2caom2_augmentation]
-DATA_VISITORS = []
+@patch('caom2pipe.client_composable.ClientCollection')
+@patch('caom2pipe.execute_composable.OrganizeExecutesRunnerMeta.do_one')
+def test_run(do_one_mock, clients_mock, test_config, tmp_path, change_test_dir):
+    do_one_mock.return_value = (0, None)
+    test_f_id = 'test_file_id'
+    test_f_name = f'{test_f_id}.fits'
+    test_config.change_working_directory(tmp_path.as_posix())
+    test_config.proxy_file_name = 'test_proxy.fqn'
+    test_config.task_types = [mc.TaskType.INGEST]
+    test_config.write_to_file(test_config)
 
+    with open(test_config.proxy_fqn, 'w') as f:
+        f.write('test content')
+    with open(test_config.work_fqn, 'w') as f:
+        f.write(test_f_name)
 
-def _run():
-    """
-    Uses a todo file to identify the work to be done.
-
-    :return 0 if successful, -1 if there's any sort of failure. Return status
-        is used by airflow for task instance management and reporting.
-    """
-    return run_by_todo_runner_meta(
-        meta_visitors=META_VISITORS, data_visitors=DATA_VISITORS, storage_name_ctor=BlankName
-    )
-
-
-def run():
-    """Wraps _run in exception handling, with sys.exit calls."""
     try:
-        result = _run()
-        sys.exit(result)
+        # execution
+        test_result = composable._run()
     except Exception as e:
-        logging.error(e)
-        tb = traceback.format_exc()
-        logging.debug(tb)
-        sys.exit(-1)
+        assert False, e
 
-
-def _run_incremental():
-    """Uses a state file with a timestamp to identify the work to be done.
-    """
-    return run_by_state_runner_meta(
-        meta_visitors=META_VISITORS, data_visitors=DATA_VISITORS, storage_name_ctor=BlankName
-    )
-
-
-def run_incremental():
-    """Wraps _run_incremental in exception handling."""
-    try:
-        _run_incremental()
-        sys.exit(0)
-    except Exception as e:
-        logging.error(e)
-        tb = traceback.format_exc()
-        logging.debug(tb)
-        sys.exit(-1)
+    assert test_result == 0, 'wrong return value'
+    assert do_one_mock.called, 'should have been called'
+    args, kwargs = do_one_mock.call_args
+    test_storage = args[0]
+    assert isinstance(test_storage, mc.StorageName), type(test_storage)
+    assert test_storage.file_name == test_f_name, 'wrong file name'
+    assert test_storage.source_names[0] == test_f_name, 'wrong fname on disk'

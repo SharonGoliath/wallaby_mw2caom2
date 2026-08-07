@@ -2,7 +2,7 @@
 # ******************  CANADIAN ASTRONOMY DATA CENTRE  *******************
 # *************  CENTRE CANADIEN DE DONNÉES ASTRONOMIQUES  **************
 #
-#  (c) 2025.                            (c) 2025.
+#  (c) 2026.                            (c) 2026.
 #  Government of Canada                 Gouvernement du Canada
 #  National Research Council            Conseil national de recherches
 #  Ottawa, Canada, K1A 0R6              Ottawa, Canada, K1A 0R6
@@ -61,28 +61,66 @@
 #  <http://www.gnu.org/licenses/>.      pas le cas, consultez :
 #                                       <http://www.gnu.org/licenses/>.
 #
-#  : 4 $
+#  $Revision: 4 $
 #
 # ***********************************************************************
 #
 
+"""
+This module implements the ObsBlueprint mapping, capturing the telescope data model to CAOM2 data model relationship.
+"""
+
+from os.path import basename
 
 from caom2pipe import caom_composable as cc
-from blank2caom2 import main_app
+from caom2pipe import manage_composable as mc
 
 
-__all__ = ['BlankFits2caom2Visitor']
+__all__ = [
+    'Wallaby_MWMapping',
+    'Wallaby_MWName',
+]
 
 
-class BlankFits2caom2Visitor(cc.Fits2caom2VisitorRunnerMeta):
-    def __init__(self, observation, **kwargs):
-        super().__init__(observation, **kwargs)
+class Wallaby_MWName(mc.StorageName):
+    """Naming rules:
+    - support mixed-case file name storage, and mixed-case obs id values
+    - support uncompressed files in storage
+    """
 
-    def _get_mappings(self, dest_uri):
-        return [main_app.BlankMapping(
-            self._storage_name, self._clients, self._reporter, self._observation, self._config
-        )]
+    WALLABY-MW_NAME_PATTERN = '*'
+
+    def __init__(self, source_names):
+        super().__init__(source_names=source_names)
+
+    def is_valid(self):
+        return True
 
 
-def visit(observation, **kwargs):
-    return BlankFits2caom2Visitor(observation, **kwargs).visit()
+class Wallaby_MWMapping(cc.TelescopeMapping2):
+
+    def accumulate_blueprint(self, bp):
+        """Configure the telescope-specific ObsBlueprint at the CAOM model Observation level."""
+        self._logger.debug('Begin accumulate_bp.')
+        super().accumulate_blueprint(bp)
+
+        bp.set('Plane.calibrationLevel', 1)
+        bp.set('Plane.dataProductType', 'image')
+        bp.set('Artifact.productType', 'science')
+        bp.set('Artifact.releaseType', 'data')
+
+        bp.configure_position_axes((1, 2))
+        bp.configure_time_axis(3)
+        bp.configure_energy_axis(4)
+        bp.configure_polarization_axis(5)
+        bp.configure_observable_axis(6)
+        self._logger.debug('Done accumulate_bp.')
+
+    def update(self):
+        """Called to fill multiple CAOM model elements and/or attributes (an n:n relationship between TDM attributes 
+        and CAOM attributes).
+        """
+        return super().update()
+
+    def _update_artifact(self, artifact):
+        pass

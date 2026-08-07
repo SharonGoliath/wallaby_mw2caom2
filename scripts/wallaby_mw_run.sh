@@ -1,7 +1,7 @@
 #!/bin/bash
 
-COLLECTION="blank"
-IMAGE="opencadc/${COLLECTION}2caom2"
+COLLECTION="wallaby_mw"
+IMAGE="bucket.canfar.net/${COLLECTION}2caom2"
 
 echo "Get a proxy certificate"
 cp $HOME/.ssl/cadcproxy.pem ./ || exit $?

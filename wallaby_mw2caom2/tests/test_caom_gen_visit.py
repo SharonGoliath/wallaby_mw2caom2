@@ -72,14 +72,14 @@ from wallaby_mw2caom2 import file2caom2_augmentation, main_app
 from cadcdata import FileInfo
 from caom2.diff import get_differences
 from caom2pipe.astro_composable import make_headers_from_file
-from caom2pipe.manage_composable import ExecutionReporter2
+from caom2pipe.manage_composable import ExecutionReporter2, read_obs_from_file, write_obs_to_file
 
 import glob
 import os
 
 
 def pytest_generate_tests(metafunc):
-    obs_id_list = glob.glob(f'{metafunc.config.invocation_dir}/data/*.fits.header')
+    obs_id_list = glob.glob(f'{metafunc.config.invocation_dir}/data/pilot/*.fits.header')
     metafunc.parametrize('test_name', obs_id_list)
 
 
@@ -109,10 +109,10 @@ def test_main_app(test_name, test_config, tmp_path, change_test_dir):
         assert False, f'Did not create observation for {test_name}'
     else:
         if os.path.exists(expected_fqn):
-            expected = mc.read_obs_from_file(expected_fqn)
+            expected = read_obs_from_file(expected_fqn)
             compare_result = get_differences(expected, observation)
             if compare_result is not None:
-                mc.write_obs_to_file(observation, actual_fqn)
+                write_obs_to_file(observation, actual_fqn)
                 compare_text = '\n'.join([r for r in compare_result])
                 msg = (
                     f'Differences found in observation {expected.observation_id}\n'
@@ -120,6 +120,6 @@ def test_main_app(test_name, test_config, tmp_path, change_test_dir):
                 )
                 raise AssertionError(msg)
         else:
-            mc.write_obs_to_file(observation, actual_fqn)
+            write_obs_to_file(observation, actual_fqn)
             assert False, f'nothing to compare to for {test_name}, missing {expected_fqn}'
     # assert False  # cause I want to see logging messages

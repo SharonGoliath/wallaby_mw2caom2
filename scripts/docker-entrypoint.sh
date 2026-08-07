@@ -6,10 +6,10 @@ then
 fi
 
 if [[ ! -e ${PWD}/state.yml ]]; then
-  if [[ "${@}" == "blank_run_incremental" ]]; then
+  if [[ "${@}" == "wallaby_mw_run_incremental" ]]; then
     yesterday=$(date -d yesterday "+%d-%b-%Y %H:%M")
     echo "bookmarks:
-    blank_timestamp:
+    wallaby_mw_timestamp:
       last_record: $yesterday
 " > ${PWD}/state.yml
   else
